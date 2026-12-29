@@ -5,7 +5,7 @@ export const NAV_LINKS: NavLink[] = [
   { label: "Features", href: "/features" },
   { label: "Walkthrough", href: "/walkthrough" },
   { label: "Why Qall", href: "/why-qall" },
-  { label: "Partners", href: "/partners" },
+  { label: "Partners", href: "/#partners" },
   { label: "Contact", href: "/contact" },
 ];
 

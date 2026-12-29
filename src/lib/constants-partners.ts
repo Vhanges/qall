@@ -29,7 +29,7 @@ export const PARTNERS: Partner[] = [
     id: "oci",
     name: "Oracle Cloud Infrastructure",
     description:
-      "Cloud platform providing AI-powered speech transcription of call recordings and secure object storage for call audio and documents.",
+      "AI transcription of call recordings, plus secure storage for audio and documents.",
     url: "https://www.oracle.com/cloud/",
     urlLabel: "oracle.com/cloud",
     category: "cloud",
@@ -39,7 +39,7 @@ export const PARTNERS: Partner[] = [
     id: "aws",
     name: "Amazon Web Services",
     description:
-      "Cloud storage (Amazon S3) used for lead document uploads and encrypted database backups.",
+      "Secure S3 storage for lead documents and encrypted database backups.",
     url: "https://aws.amazon.com/",
     urlLabel: "aws.amazon.com",
     category: "cloud",
@@ -48,7 +48,7 @@ export const PARTNERS: Partner[] = [
     id: "microsoft",
     name: "Microsoft",
     description:
-      "Microsoft Entra ID (Azure AD) OAuth authentication with Microsoft Graph API for secure outbound email delivery.",
+      "Entra ID sign-in and secure outbound email via Microsoft Graph.",
     url: "https://www.microsoft.com/",
     urlLabel: "microsoft.com",
     category: "identity",
@@ -57,7 +57,7 @@ export const PARTNERS: Partner[] = [
     id: "meta",
     name: "Meta",
     description:
-      "WhatsApp Business Platform (Cloud API) enabling advisers to message leads and customers directly within the platform.",
+      "WhatsApp Business messaging with leads and customers, inside the platform.",
     url: "https://business.whatsapp.com/",
     urlLabel: "business.whatsapp.com",
     category: "communication",
@@ -66,7 +66,7 @@ export const PARTNERS: Partner[] = [
     id: "clicksend",
     name: "ClickSend",
     description:
-      "Business SMS gateway for sending text messages, notifications, and OTP verification codes.",
+      "Business SMS for notifications and OTP verification.",
     url: "https://www.clicksend.com/",
     urlLabel: "clicksend.com",
     category: "communication",
@@ -75,7 +75,7 @@ export const PARTNERS: Partner[] = [
     id: "assemblyai",
     name: "AssemblyAI",
     description:
-      "AI speech-to-text transcription and LLM-powered question-answer analysis for automated call quality assessment.",
+      "Speech-to-text and AI analysis for automated call quality scoring.",
     url: "https://www.assemblyai.com/",
     urlLabel: "assemblyai.com",
     category: "intelligence",
@@ -84,7 +84,7 @@ export const PARTNERS: Partner[] = [
     id: "postcoder",
     name: "Postcoder",
     description:
-      "UK address lookup and bank account verification service by Allies Computing.",
+      "UK address lookup and bank account verification.",
     url: "https://postcoder.com/",
     urlLabel: "postcoder.com",
     category: "identity",
