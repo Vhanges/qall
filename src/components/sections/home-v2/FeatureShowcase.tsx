@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useEffect, useState, useCallback } from "react";
+import { useRef, useEffect, useState, useCallback, useId } from "react";
 import { gsap, ScrollTrigger, MorphSVGPlugin } from "@/lib/gsap-config";
 import { FEATURES_V2, DATA_RESULTS_V2 } from "@/lib/constants-home-v2";
 import { highlightQall } from "@/lib/highlight-qall";
 import { getOrbCardPositions, getOrbCardElements } from "@/lib/orb-card-positions";
+import { getLenisInstance } from "@/components/layout/SmoothScrollProvider";
 import { GrowthChart } from "./DataResultsV2";
 
 /* ─── Animated Compliance Widget ─── */
@@ -711,20 +712,18 @@ const QALL_PATH_D = "M 0,90 C 50,84 100,65 150,44 S 230,20 280,12";
 const QALL_AREA_D = `${QALL_PATH_D} L 280,${LP_H} L 0,${LP_H} Z`;
 const LEGACY_AREA_PTS = `${LEGACY_PTS} 280,${LP_H} 0,${LP_H}`;
 
-let lpInstanceCounter = 0;
-
 function LivePulseWidget() {
   const containerRef = useRef<HTMLDivElement>(null);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
   const wasActiveRef = useRef(false);
   const hasPlayed = useRef(false);
-  const idRef = useRef(`lp-${++lpInstanceCounter}`);
+  const id = `lp-${useId().replace(/:/g, "")}`;
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
-    const uid = idRef.current;
+    const uid = id;
     const redClipRect   = el.querySelector<SVGRectElement>(`#${uid}-red-clip rect`);
     const greenClipRect = el.querySelector<SVGRectElement>(`#${uid}-green-clip rect`);
     const bar           = el.querySelector<SVGRectElement>(".lp-bar");
@@ -880,13 +879,13 @@ function LivePulseWidget() {
         <div className="rounded-lg bg-white/[0.02] border border-white/[0.05]">
           <svg viewBox={`0 0 ${LP_W} ${LP_H}`} className="w-full" style={{ height: 180 }} overflow="visible">
             <defs>
-              <clipPath id={`${idRef.current}-red-clip`}>
+              <clipPath id={`${id}-red-clip`}>
                 <rect x="0" y="0" width={LP_W} height={LP_H} />
               </clipPath>
-              <clipPath id={`${idRef.current}-green-clip`}>
+              <clipPath id={`${id}-green-clip`}>
                 <rect x="0" y="0" width="0" height={LP_H} />
               </clipPath>
-              <filter id={`${idRef.current}-glow`} x="-50%" y="-50%" width="200%" height="200%">
+              <filter id={`${id}-glow`} x="-50%" y="-50%" width="200%" height="200%">
                 <feGaussianBlur in="SourceGraphic" stdDeviation="3" />
               </filter>
             </defs>
@@ -897,12 +896,12 @@ function LivePulseWidget() {
             ))}
 
             {/* Legacy red jagged area + line */}
-            <polygon points={LEGACY_AREA_PTS} fill="rgba(239,68,68,0.07)" clipPath={`url(#${idRef.current}-red-clip)`} />
-            <polyline points={LEGACY_PTS} fill="none" stroke="#ef4444" strokeWidth="2" strokeLinejoin="round" clipPath={`url(#${idRef.current}-red-clip)`} />
+            <polygon points={LEGACY_AREA_PTS} fill="rgba(239,68,68,0.07)" clipPath={`url(#${id}-red-clip)`} />
+            <polyline points={LEGACY_PTS} fill="none" stroke="#ef4444" strokeWidth="2" strokeLinejoin="round" clipPath={`url(#${id}-red-clip)`} />
 
             {/* Qall green smooth area + line */}
-            <path d={QALL_AREA_D} fill="rgba(34,197,94,0.08)" clipPath={`url(#${idRef.current}-green-clip)`} />
-            <path d={QALL_PATH_D} fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" clipPath={`url(#${idRef.current}-green-clip)`} />
+            <path d={QALL_AREA_D} fill="rgba(34,197,94,0.08)" clipPath={`url(#${id}-green-clip)`} />
+            <path d={QALL_PATH_D} fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" clipPath={`url(#${id}-green-clip)`} />
 
             {/* Bridge line — light blue ray that morphs into the vertical bar */}
             <line className="lp-bridge-line"
@@ -1982,15 +1981,114 @@ export function FeatureShowcase() {
     let isPinned = false;
     let activeTl: gsap.core.Timeline | null = null;
     let pinTrigger: ScrollTrigger | null = null;
-    // Earliest time at which the user is allowed to scroll past Numbers Speak.
-    // Set when the diamond starts expanding so the chart has time to play
-    // through the "after Qall" bars before we release the pin.
-    let chartReadyAt = 0;
-    const CHART_HOLD_MS = 5000;
     const totalSteps = count + 1;
 
-    // transitionTo will be assigned inside the context
+    // Assigned inside gsap.context so the pin can be re-created on re-entry
     let transitionTo: (newIdx: number) => void = () => {};
+    let mountPinTrigger: () => void = () => {};
+
+    const resetToPreEntry = () => {
+      setPinned(false);
+      currentFeature = -1;
+      isAnimating = false;
+      widgetContents.forEach((wc) => wc.classList.remove("animate-active"));
+      textLayers.forEach((layer) => gsap.set(layer, { autoAlpha: 0, y: 30 }));
+      widgetContents.forEach((wc) => gsap.set(wc, { autoAlpha: 0 }));
+      gsap.set(widget, { autoAlpha: 0, scale: 0.9, left: 0, xPercent: 0, top: 0, yPercent: 0, rotation: 0, rotateX: 0 });
+      dots.forEach((d) => gsap.set(d, { opacity: 0.3, scale: 1, autoAlpha: 1 }));
+      if (bgRef.current) gsap.set(bgRef.current, { backgroundColor: "#0d2240" });
+      if (diamondRef.current) gsap.set(diamondRef.current, { autoAlpha: 0, scale: 0, rotation: 45 });
+      if (resultsHeadingRef.current) gsap.set(resultsHeadingRef.current, { autoAlpha: 0, y: 30 });
+      if (dataContentRef.current) gsap.set(dataContentRef.current, { y: "100vh" });
+    };
+
+    // Lenis consumes wheel deltas on window even when a child calls
+    // preventDefault(). Pause its wheel handling while the pin is active so
+    // the deck keeps its original one-step-per-gesture feel, and hand scroll
+    // back to Lenis on every exit (down past Results, up to Hero, or hash nav).
+    const setPinned = (pinned: boolean) => {
+      isPinned = pinned;
+      if (pinned) el.setAttribute("data-lenis-prevent-wheel", "");
+      else el.removeAttribute("data-lenis-prevent-wheel");
+    };
+
+    const releasePin = (direction: 1 | -1) => {
+      if (!pinTrigger) return;
+      setPinned(false);
+      const target = direction > 0
+        ? pinTrigger.end + 1
+        : Math.max(0, pinTrigger.start - 1);
+      const lenis = getLenisInstance();
+      if (lenis) {
+        lenis.scrollTo(target, { immediate: true, force: true });
+      } else {
+        window.scrollTo({ top: target, behavior: "instant" });
+      }
+    };
+
+    // Truly unpin the deck once the Real Results screen is shown: kill the
+    // ScrollTrigger (and its 800% pin spacer) so native scrolling carries the
+    // visitor straight to #partners with no wheel hijack or teleport.
+    let resultsUnpinned = false;
+    const unpinResults = () => {
+      if (resultsUnpinned || !pinTrigger) return;
+      resultsUnpinned = true;
+      const lenis = getLenisInstance();
+      // While pinned, the section is fixed at viewport top; its natural flow
+      // position equals the pin start (current scrollY).
+      const flowY = Math.round(el.getBoundingClientRect().top + window.scrollY);
+      setPinned(false);
+      pinTrigger.kill(true);
+      pinTrigger = null;
+      if (lenis) lenis.scrollTo(flowY, { immediate: true, force: true });
+      else window.scrollTo({ top: flowY, behavior: "instant" });
+      requestAnimationFrame(() => ScrollTrigger.refresh());
+    };
+
+    // Coming back up from #partners / Real Results: re-pin at the last feature
+    // so scrolling up walks the deck backwards (05 -> 04 -> ... -> 01 -> Hero)
+    // as one continuous landing page instead of requiring a trip to the Hero.
+    const reenterFromBelow = () => {
+      resultsUnpinned = false;
+      activeTl?.kill();
+      activeTl = null;
+      resetToPreEntry();
+      const lastIdx = count - 1;
+      currentFeature = lastIdx;
+      gsap.set(widget, { autoAlpha: 1, scale: 1 });
+      gsap.set(textLayers[lastIdx], { autoAlpha: 1, y: 0 });
+      gsap.set(widgetContents[lastIdx], { autoAlpha: 1 });
+      gsap.set(dots[lastIdx], { opacity: 1, scale: 1.5, autoAlpha: 1 });
+      widgetContents.forEach((wc, j) => wc.classList.toggle("animate-active", j === lastIdx));
+      setPinned(true);
+      ctx.add(mountPinTrigger);
+      ScrollTrigger.refresh();
+    };
+
+    // Re-arm on scroll: from below re-enter at feature 05; from above reset to
+    // feature 01 so FEATURES_V2 plays on every visit.
+    let lastScrollY = window.scrollY;
+    const onScrollRearm = () => {
+      const y = window.scrollY;
+      const goingUp = y < lastScrollY;
+      lastScrollY = y;
+      if (!resultsUnpinned) return;
+      const rect = el.getBoundingClientRect();
+      if (goingUp && rect.top <= 40 && rect.bottom >= window.innerHeight * 0.6) {
+        reenterFromBelow();
+        return;
+      }
+      if (rect.top >= window.innerHeight * 0.8) {
+        resultsUnpinned = false;
+        activeTl?.kill();
+        activeTl = null;
+        setPinned(false);
+        resetToPreEntry();
+        ctx.add(mountPinTrigger);
+        ScrollTrigger.refresh();
+      }
+    };
+    window.addEventListener("scroll", onScrollRearm, { passive: true });
 
     const ctx = gsap.context(() => {
       const totalSegments = count + 1.5;
@@ -2650,73 +2748,56 @@ export function FeatureShowcase() {
             tl.to(dataContentRef.current, { y: 0, duration: 0.6, ease: "power2.out" }, 0.9);
           }
 
-          // Stay pinned on the Numbers Speak screen — next scroll will unpin
-          tl.call(() => {
-            // Mark that we're on the results screen, awaiting one more scroll to release
-            isPinned = true;
-          }, [], 1.5);
-
-          // Gate scroll-off until the chart animation reaches its "after Qall"
-          // growth phase (post-flash orange bars).
-          chartReadyAt = Date.now() + CHART_HOLD_MS;
-        } else {
-          // Any other transition clears the gate so returning to Numbers Speak
-          // starts a fresh hold.
-          chartReadyAt = 0;
+          // Unpin the section once the Results screen has settled so normal
+          // scrolling carries the visitor onward with no lock or hijack.
+          tl.call(() => unpinResults(), [], 1.5);
         }
       };
 
-      // Pin the section. Wheel handler drives transitions, but preventDefault
-      // can leak small scroll deltas on some trackpads, so we keep a generous
-      // pin distance to absorb drift across all 6 steps (5 features + Numbers).
-      // The wheel handler jumps scrollY past pinTrigger.end when the user
-      // leaves the results screen, so this length never creates dead scroll.
-      pinTrigger = ScrollTrigger.create({
-        trigger: el,
-        start: "top top",
-        end: `+=${(totalSteps + 2) * 100}%`,
-        pin: true,
-        anticipatePin: 1,
-        onEnter() {
-          isPinned = true;
-          if (currentFeature < 0) {
-            transitionTo(0);
-          }
-        },
-        onLeaveBack() {
-          isPinned = false;
-          // Reset to pre-entry state
-          currentFeature = -1;
-          isAnimating = false;
-          chartReadyAt = 0;
-          widgetContents.forEach((wc) => wc.classList.remove("animate-active"));
-          textLayers.forEach((layer) => gsap.set(layer, { autoAlpha: 0, y: 30 }));
-          widgetContents.forEach((wc) => gsap.set(wc, { autoAlpha: 0 }));
-          gsap.set(widget, { autoAlpha: 0, scale: 0.9, left: 0, xPercent: 0, top: 0, yPercent: 0, rotation: 0, rotateX: 0 });
-          dots.forEach((d) => gsap.set(d, { opacity: 0.3, scale: 1, autoAlpha: 1 }));
-          if (bgRef.current) gsap.set(bgRef.current, { backgroundColor: "#0d2240" });
-        },
-        onEnterBack() {
-          isPinned = true;
-          // Coming back from below — restore the Numbers Speak screen
-          // so the user sees it before scrolling up to the last feature
-          currentFeature = count;
-          isAnimating = false;
-          // Chart has already played — allow immediate scroll-off
-          chartReadyAt = 0;
-          // Snap to the Numbers Speak final state (no animation)
-          textLayers.forEach((layer) => gsap.set(layer, { autoAlpha: 0 }));
-          widgetContents.forEach((wc) => {
-            gsap.set(wc, { autoAlpha: 0 });
-            wc.classList.remove("animate-active");
-          });
-          gsap.set(widget, { autoAlpha: 0 });
-          dots.forEach((d) => gsap.set(d, { autoAlpha: 0 }));
-          if (diamondRef.current) gsap.set(diamondRef.current, { autoAlpha: 1, scale: 8, rotation: 45 });
-          if (resultsHeadingRef.current) gsap.set(resultsHeadingRef.current, { autoAlpha: 1, y: 0 });
-          if (dataContentRef.current) gsap.set(dataContentRef.current, { y: 0 });
-        },
-      });
+      // Pin the section while stepping through features; once Real Results
+      // settles, unpinResults() kills this trigger and its pin spacer so the
+      // section scrolls away naturally with no dead space. Re-created on
+      // re-entry so the full feature deck plays on every visit.
+      mountPinTrigger = () => {
+        pinTrigger = ScrollTrigger.create({
+          trigger: el,
+          start: "top top",
+          end: `+=${(totalSteps + 2) * 100}%`,
+          pin: true,
+          anticipatePin: 1,
+          onEnter() {
+            setPinned(true);
+            if (currentFeature < 0) {
+              transitionTo(0);
+            }
+          },
+          onLeave() {
+            setPinned(false);
+          },
+          onLeaveBack() {
+            resetToPreEntry();
+          },
+          onEnterBack() {
+            // Coming back from below — restore the Numbers Speak screen
+            // with no wheel/touch lock so the next scroll flows onward.
+            setPinned(false);
+            currentFeature = count;
+            isAnimating = false;
+            // Snap to the Numbers Speak final state (no animation)
+            textLayers.forEach((layer) => gsap.set(layer, { autoAlpha: 0 }));
+            widgetContents.forEach((wc) => {
+              gsap.set(wc, { autoAlpha: 0 });
+              wc.classList.remove("animate-active");
+            });
+            gsap.set(widget, { autoAlpha: 0 });
+            dots.forEach((d) => gsap.set(d, { autoAlpha: 0 }));
+            if (diamondRef.current) gsap.set(diamondRef.current, { autoAlpha: 1, scale: 8, rotation: 45 });
+            if (resultsHeadingRef.current) gsap.set(resultsHeadingRef.current, { autoAlpha: 1, y: 0 });
+            if (dataContentRef.current) gsap.set(dataContentRef.current, { y: 0 });
+          },
+        });
+      };
+      mountPinTrigger();
 
     }, el);
 
@@ -2724,6 +2805,7 @@ export function FeatureShowcase() {
     let wheelCooldown = false;
 
     const onWheel = (e: WheelEvent) => {
+      if (resultsUnpinned) return;
       // Prevent native scroll for ANY wheel event while pinned — small deltas
       // slipping through is what lets ScrollTrigger advance past the pin end
       // before the user has seen all features.
@@ -2734,16 +2816,16 @@ export function FeatureShowcase() {
       const direction = e.deltaY > 0 ? 1 : -1;
       const next = currentFeature + direction;
 
-      // On results screen, scrolling down: hold until the chart has played
-      // through the "after Qall" growth phase, then jump past the pin so
-      // testimonials appear on the next scroll instead of the user having
-      // to chew through the remaining pin distance.
+      // On results screen, scrolling down: let native/Lenis scrolling take
+      // over once unpinned; no pin jump or wheel hijack.
       if (currentFeature >= count && direction > 0) {
-        if (Date.now() < chartReadyAt) return;
-        isPinned = false;
-        if (pinTrigger) {
-          window.scrollTo({ top: pinTrigger.end + 1 });
-        }
+        return;
+      }
+
+      // First feature + scroll up: let the visitor return to Hero instead of
+      // trapping the wheel inside the pin.
+      if (isPinned && currentFeature <= 0 && direction < 0) {
+        releasePin(-1);
         return;
       }
 
@@ -2755,7 +2837,7 @@ export function FeatureShowcase() {
       if (!isPinned && currentFeature < count) return;
 
       if (currentFeature >= count && direction < 0) {
-        isPinned = true;
+        setPinned(true);
       }
 
       wheelCooldown = true;
@@ -2769,21 +2851,19 @@ export function FeatureShowcase() {
       touchStartY = e.touches[0].clientY;
     };
     const onTouchEnd = (e: TouchEvent) => {
-      if (!isPinned || isAnimating) return;
+      if (resultsUnpinned || isAnimating || (!isPinned && currentFeature < count)) return;
       const deltaY = touchStartY - e.changedTouches[0].clientY;
       if (Math.abs(deltaY) < 30) return;
 
       const direction = deltaY > 0 ? 1 : -1;
 
-      // On results screen, scrolling down — hold until the chart is ready,
-      // then jump past the pin so the user isn't left scrolling through
-      // dead pinned space.
+      // On results screen, scrolling down — let native scrolling continue.
       if (currentFeature >= count && direction > 0) {
-        if (Date.now() < chartReadyAt) return;
-        isPinned = false;
-        if (pinTrigger) {
-          window.scrollTo({ top: pinTrigger.end + 1 });
-        }
+        return;
+      }
+
+      if (currentFeature <= 0 && direction < 0) {
+        releasePin(-1);
         return;
       }
 
@@ -2798,9 +2878,11 @@ export function FeatureShowcase() {
     el.addEventListener("touchend", onTouchEnd, { passive: true });
 
     return () => {
+      window.removeEventListener("scroll", onScrollRearm);
       el.removeEventListener("wheel", onWheel);
       el.removeEventListener("touchstart", onTouchStart);
       el.removeEventListener("touchend", onTouchEnd);
+      el.removeAttribute("data-lenis-prevent-wheel");
       ctx.revert();
     };
   }, [count]);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useId } from "react";
 import { gsap, ScrollTrigger } from "@/lib/gsap-config";
 import { LazyVideo } from "@/components/ui/LazyVideo";
 import { DATA_RESULTS_V2 } from "@/lib/constants-home-v2";
@@ -36,13 +36,11 @@ function fmtStat(v: number, prefix: string, suffix: string, decimals: number): s
 }
 
 /* ─── Before / After Comparison Chart ─── */
-let gcInstanceCounter = 0;
-
 export function GrowthChart() {
   const containerRef  = useRef<HTMLDivElement>(null);
   const tlRef         = useRef<gsap.core.Timeline | null>(null);
   const isActiveRef   = useRef(false);
-  const gcId          = useRef(`cg-${++gcInstanceCounter}`);
+  const gcId          = `cg-${useId().replace(/:/g, "")}`;
   // Direct refs to stat counter spans — set via callback refs in JSX below
   const statSpanRefs  = useRef<(HTMLSpanElement | null)[]>([]);
 
@@ -309,11 +307,11 @@ export function GrowthChart() {
       <div className="rounded-lg bg-white/[0.02] border border-white/[0.04] overflow-hidden">
         <svg viewBox={`0 0 ${CG_VW} ${CG_VH}`} className="w-full">
           <defs>
-            <linearGradient id={`${gcId.current}-before-grad`} x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={`${gcId}-before-grad`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%"   stopColor="rgba(239,68,68,0.5)" />
               <stop offset="100%" stopColor="rgba(71,85,105,0.3)"   />
             </linearGradient>
-            <linearGradient id={`${gcId.current}-after-grad`} x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={`${gcId}-after-grad`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%"   stopColor="rgba(251,146,60,0.9)"  />
               <stop offset="100%" stopColor="rgba(234,88,12,0.95)"  />
             </linearGradient>
@@ -346,7 +344,7 @@ export function GrowthChart() {
           {CG_BEFORE.map((_, i) => (
             <rect key={i} className="cgb-bar"
               x={cgBarX(i)} y={CG_B} width={CG_BAR_W} height="0"
-              fill={`url(#${gcId.current}-before-grad)`} rx="3"
+              fill={`url(#${gcId}-before-grad)`} rx="3"
               style={{ opacity: 0 }}
             />
           ))}
@@ -356,7 +354,7 @@ export function GrowthChart() {
             <rect key={i} className="cga-bar"
               x={cgBarX(i)} y={cgBarY(CG_BEFORE[i])} width={CG_BAR_W}
               height={cgBarH(CG_BEFORE[i])}
-              fill={`url(#${gcId.current}-after-grad)`} rx="3"
+              fill={`url(#${gcId}-after-grad)`} rx="3"
               style={{ opacity: 0 }}
             />
           ))}
