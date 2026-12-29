@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { ScrollReset } from "@/components/sections/features-v2/ScrollReset";
-import { SnapScrollActivator } from "@/components/sections/features-v2/SnapScrollActivator";
 import { HeroSectionV2 } from "@/components/sections/home-v2/HeroSectionV2";
 import { HeroCRMOrb } from "@/components/sections/home-v2/HeroCRMOrb";
 import { FeatureShowcase } from "@/components/sections/home-v2/FeatureShowcase";
@@ -18,7 +17,6 @@ export default function HomePage() {
   return (
     <>
       <ScrollReset />
-      <SnapScrollActivator />
       <HeroSectionV2 />
       <HeroCRMOrb />
       <FeatureShowcase />

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Cal, { getCalApi } from "@calcom/embed-react";
 import { FadeIn } from "@/components/animation/FadeIn";
+import { scrollToTarget } from "@/components/layout/SmoothScrollProvider";
 
 interface BookingWidgetProps {
   calLink: string;
@@ -52,7 +53,7 @@ export function BookingWidget({ calLink }: BookingWidgetProps) {
       if (el) {
         // Small delay to ensure layout is complete after navigation
         setTimeout(() => {
-          el.scrollIntoView({ behavior: "smooth" });
+          scrollToTarget(el);
         }, 100);
       }
     }

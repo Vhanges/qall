@@ -96,9 +96,8 @@ export function HeroFloatingCards() {
     let compStart = { x: 0, y: 0, scale: 0.8 };
     let started = false;
 
-    gsap.set(wrap, { autoAlpha: 0 });
-
     const ctx = gsap.context(() => {
+      gsap.set(wrap, { autoAlpha: 0 });
       const heroEl = document.querySelector<HTMLElement>("[data-hero-section]");
       if (!heroEl) return;
 
@@ -228,7 +227,7 @@ export function HeroFloatingCards() {
           onEnterBack() { gsap.set(wrap, { autoAlpha: 1 }); },
         });
       }
-    });
+    }, wrap);
 
     return () => ctx.revert();
   }, []);

@@ -124,7 +124,10 @@ export function PerformanceTableV2() {
   return (
     <div ref={pinRef} className="h-screen flex items-center overflow-hidden">
       <div className="absolute inset-0 bg-gradient-section" />
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full blur-[120px] opacity-[0.04] bg-orange-500 pointer-events-none" />
+      <div
+        className="pointer-events-none absolute left-1/2 top-1/2 h-[500px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full"
+        style={{ background: "radial-gradient(circle, rgba(248, 140, 0, 0.04) 0%, transparent 70%)" }}
+      />
 
       <div className="relative mx-auto max-w-5xl px-6 w-full">
         <div className="text-center mb-10">

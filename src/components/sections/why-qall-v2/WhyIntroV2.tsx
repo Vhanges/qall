@@ -59,7 +59,10 @@ export function WhyIntroV2() {
       <div className="absolute inset-0 bg-gradient-dark" />
 
       {/* Subtle glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full blur-[120px] opacity-[0.05] bg-orange-500 pointer-events-none" />
+      <div
+        className="pointer-events-none absolute left-1/2 top-1/2 h-[500px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full"
+        style={{ background: "radial-gradient(circle, rgba(248, 140, 0, 0.05) 0%, transparent 70%)" }}
+      />
 
       <div className="relative mx-auto max-w-3xl px-6 text-center">
         <span className="wi-badge inline-block px-4 py-1.5 text-xs font-medium tracking-wider uppercase text-orange-500 bg-orange-500/10 rounded-full mb-6">

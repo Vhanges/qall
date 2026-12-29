@@ -6,6 +6,7 @@ import { MorphSVGPlugin } from "gsap/MorphSVGPlugin";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger, MorphSVGPlugin);
+  ScrollTrigger.config({ ignoreMobileResize: true });
 }
 
 export { gsap, ScrollTrigger, MorphSVGPlugin };

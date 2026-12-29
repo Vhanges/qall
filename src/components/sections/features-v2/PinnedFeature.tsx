@@ -208,9 +208,10 @@ export function PinnedFeature({
       <div className="sticky top-0 h-screen flex items-center overflow-hidden">
         {/* Subtle gradient glow */}
         <div
-          className={`absolute top-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full blur-[120px] opacity-[0.07] pointer-events-none ${
-            isLeft ? "left-0 bg-orange-500" : "right-0 bg-orange-500"
+          className={`pointer-events-none absolute top-1/2 h-[500px] w-[500px] -translate-y-1/2 rounded-full ${
+            isLeft ? "left-0" : "right-0"
           }`}
+          style={{ background: "radial-gradient(circle, rgba(248, 140, 0, 0.07) 0%, transparent 70%)" }}
         />
 
         <div className="relative mx-auto w-full max-w-7xl px-6">

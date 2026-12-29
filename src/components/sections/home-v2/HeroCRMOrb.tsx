@@ -177,7 +177,7 @@ function MobileOrbSection() {
   return (
     <section
       ref={sectionRef}
-      className="snap-section lg:hidden relative pt-8 pb-20"
+      className="lg:hidden relative pt-8 pb-20"
       style={{ background: "linear-gradient(180deg, #0A0E17 0%, #0d1e35 40%, #0d2240 100%)", overflowX: "hidden", marginTop: "-120px", paddingTop: "120px" }}
     >
       {/* Orb + orbiting cards — height accounts for orbit radius + card size */}
@@ -449,7 +449,7 @@ export function HeroCRMOrb() {
     <>
     <section
       ref={sectionRef}
-      className="snap-section relative hidden lg:flex items-center justify-center overflow-hidden"
+      className="relative hidden lg:flex items-center justify-center overflow-hidden"
       style={{ height: "100vh" }}
     >
       {/* Background — light blue gradient for smooth transition to orange */}
@@ -481,8 +481,12 @@ export function HeroCRMOrb() {
         {/* Ambient glow */}
         <div className="absolute inset-0 flex items-center justify-center">
           <div
-            className="rounded-full bg-orange-500/[0.07] blur-[100px]"
-            style={{ width: ORB_SIZE * 0.6, height: ORB_SIZE * 0.6 }}
+            className="rounded-full"
+            style={{
+              width: ORB_SIZE * 0.6,
+              height: ORB_SIZE * 0.6,
+              background: "radial-gradient(circle, rgba(248, 140, 0, 0.07) 0%, transparent 70%)",
+            }}
           />
         </div>
         <div className="absolute inset-0 flex items-center justify-center">

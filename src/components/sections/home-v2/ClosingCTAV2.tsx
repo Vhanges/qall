@@ -36,7 +36,7 @@ export function ClosingCTAV2() {
   }, []);
 
   return (
-    <div ref={wrapRef} className="snap-section will-change-transform">
+    <div ref={wrapRef} className="will-change-transform">
       <CTABanner
         title={CLOSING_V2.title}
         description={CLOSING_V2.description}

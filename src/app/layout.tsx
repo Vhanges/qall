@@ -35,9 +35,8 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable}`}
-      style={{ overflowX: "hidden" }}
     >
-      <body style={{ overflowX: "hidden", maxWidth: "100vw" }}>
+      <body>
         <SiteChrome>{children}</SiteChrome>
       </body>
     </html>

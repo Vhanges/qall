@@ -45,7 +45,7 @@ export function HeroSectionV2() {
     <section
       ref={sectionRef}
       data-hero-section
-      className="snap-section relative z-[41] flex flex-col pb-0 overflow-visible"
+      className="relative z-[41] flex flex-col pb-0 overflow-visible"
     >
       {/* Dark background */}
       <div className="absolute inset-0 bg-dark-900" />

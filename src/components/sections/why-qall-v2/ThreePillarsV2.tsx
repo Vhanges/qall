@@ -39,7 +39,10 @@ function PillarTitle() {
   return (
     <div ref={pinRef} className="h-screen flex items-center justify-center overflow-hidden">
       <div className="absolute inset-0 bg-gradient-dark" />
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full blur-[120px] opacity-[0.05] bg-orange-500 pointer-events-none" />
+      <div
+        className="pointer-events-none absolute left-1/2 top-1/2 h-[500px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full"
+        style={{ background: "radial-gradient(circle, rgba(248, 140, 0, 0.05) 0%, transparent 70%)" }}
+      />
 
       <div className="relative mx-auto max-w-4xl px-6 text-center">
         <h2 className="pt-heading font-heading font-bold text-3xl sm:text-4xl lg:text-5xl text-dark-50 leading-tight">

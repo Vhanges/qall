@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { scrollToTarget } from "@/components/layout/SmoothScrollProvider";
 
 export function ScrollToTop() {
   const [visible, setVisible] = useState(false);
@@ -15,7 +16,7 @@ export function ScrollToTop() {
   }, []);
 
   const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollToTarget(0);
   };
 
   return (

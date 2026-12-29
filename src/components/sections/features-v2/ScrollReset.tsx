@@ -2,13 +2,14 @@
 
 import { useEffect } from "react";
 import { ScrollTrigger } from "@/lib/gsap-config";
+import { scrollToTarget } from "@/components/layout/SmoothScrollProvider";
 
 export function scrollToHash(hash: string) {
   const id = decodeURIComponent(hash.replace(/^#/, ""));
   const target = id ? document.getElementById(id) : null;
   if (!target) return false;
   if (Math.abs(target.getBoundingClientRect().top) > 4) {
-    target.scrollIntoView({ behavior: "instant", block: "start" });
+    scrollToTarget(target, true);
   }
   return true;
 }
@@ -44,7 +45,7 @@ export function ScrollReset() {
         scrollToHash(hash);
       };
 
-      // Let Lenis + pinned GSAP ScrollTriggers settle before jumping to the anchor
+      // Let the scroll engine and pinned ScrollTriggers settle before jumping to the anchor
       requestAnimationFrame(() => requestAnimationFrame(refreshAndAlign));
       // Re-align whenever any component refreshes ScrollTrigger (pin spacers shift)
       ScrollTrigger.addEventListener("refresh", align);
@@ -53,9 +54,9 @@ export function ScrollReset() {
         timers.push(setTimeout(refreshAndAlign, delay));
       }
     } else {
-      window.scrollTo(0, 0);
+      scrollToTarget(0, true);
 
-      // Give Lenis + layout a frame to settle, then refresh all ScrollTriggers
+      // Give the scroll engine and layout a frame to settle, then refresh triggers.
       requestAnimationFrame(() => {
         ScrollTrigger.refresh();
       });
@@ -69,7 +70,7 @@ export function ScrollReset() {
           ScrollTrigger.refresh();
           scrollToHash(currentHash);
         } else {
-          window.scrollTo(0, 0);
+          scrollToTarget(0, true);
           ScrollTrigger.refresh();
         }
       }

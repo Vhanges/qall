@@ -5,7 +5,7 @@ import { gsap, ScrollTrigger, MorphSVGPlugin } from "@/lib/gsap-config";
 import { FEATURES_V2, DATA_RESULTS_V2 } from "@/lib/constants-home-v2";
 import { highlightQall } from "@/lib/highlight-qall";
 import { getOrbCardPositions, getOrbCardElements } from "@/lib/orb-card-positions";
-import { getLenisInstance } from "@/components/layout/SmoothScrollProvider";
+import { scrollToTarget } from "@/components/layout/SmoothScrollProvider";
 import { GrowthChart } from "./DataResultsV2";
 
 /* ─── Animated Compliance Widget ─── */
@@ -2002,10 +2002,8 @@ export function FeatureShowcase() {
       if (dataContentRef.current) gsap.set(dataContentRef.current, { y: "100vh" });
     };
 
-    // Lenis consumes wheel deltas on window even when a child calls
-    // preventDefault(). Pause its wheel handling while the pin is active so
-    // the deck keeps its original one-step-per-gesture feel, and hand scroll
-    // back to Lenis on every exit (down past Results, up to Hero, or hash nav).
+    // Keep the deck at one step per wheel gesture while pinned, then hand
+    // scrolling back to the active engine on every exit.
     const setPinned = (pinned: boolean) => {
       isPinned = pinned;
       if (pinned) el.setAttribute("data-lenis-prevent-wheel", "");
@@ -2018,12 +2016,7 @@ export function FeatureShowcase() {
       const target = direction > 0
         ? pinTrigger.end + 1
         : Math.max(0, pinTrigger.start - 1);
-      const lenis = getLenisInstance();
-      if (lenis) {
-        lenis.scrollTo(target, { immediate: true, force: true });
-      } else {
-        window.scrollTo({ top: target, behavior: "instant" });
-      }
+      scrollToTarget(target, true);
     };
 
     // Truly unpin the deck once the Real Results screen is shown: kill the
@@ -2033,15 +2026,13 @@ export function FeatureShowcase() {
     const unpinResults = () => {
       if (resultsUnpinned || !pinTrigger) return;
       resultsUnpinned = true;
-      const lenis = getLenisInstance();
       // While pinned, the section is fixed at viewport top; its natural flow
       // position equals the pin start (current scrollY).
       const flowY = Math.round(el.getBoundingClientRect().top + window.scrollY);
       setPinned(false);
       pinTrigger.kill(true);
       pinTrigger = null;
-      if (lenis) lenis.scrollTo(flowY, { immediate: true, force: true });
-      else window.scrollTo({ top: flowY, behavior: "instant" });
+      scrollToTarget(flowY, true);
       requestAnimationFrame(() => ScrollTrigger.refresh());
     };
 
@@ -2888,12 +2879,15 @@ export function FeatureShowcase() {
   }, [count]);
 
   return (
-    <section className="snap-section relative" style={{ backgroundColor: "#0d2240" }}>
+    <section className="relative" style={{ backgroundColor: "#0d2240" }}>
       {/* Extra wrapper prevents React 19 removeChild error when ScrollTrigger pins */}
       <div>
       <div ref={pinRef} data-feature-showcase className="relative h-screen hidden md:flex items-center overflow-hidden">
         <div ref={bgRef} className="absolute inset-0" style={{ backgroundColor: "#0d2240" }} />
-        <div className="absolute top-1/2 left-0 -translate-y-1/2 w-[500px] h-[500px] rounded-full blur-[120px] opacity-[0.08] pointer-events-none bg-white" />
+        <div
+          className="pointer-events-none absolute left-0 top-1/2 h-[500px] w-[500px] -translate-y-1/2 rounded-full"
+          style={{ background: "radial-gradient(circle, rgba(255, 255, 255, 0.08) 0%, transparent 70%)" }}
+        />
 
 
         {/* Blue diamond overlay — spawns from client icon, fills screen */}

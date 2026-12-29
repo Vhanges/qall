@@ -1,15 +1,40 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Lenis from "lenis";
-import { ScrollTrigger } from "@/lib/gsap-config";
+import { gsap, ScrollTrigger } from "@/lib/gsap-config";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 let activeLenis: Lenis | null = null;
 
-/** Lets pinned sections hand scroll ownership back to Lenis on release. */
 export function getLenisInstance(): Lenis | null {
   return activeLenis;
+}
+
+export function scrollToTarget(target: HTMLElement | number, immediate = false) {
+  const lenis = activeLenis;
+  if (lenis) {
+    lenis.scrollTo(target, {
+      immediate,
+      force: true,
+      duration: immediate ? 0 : 1.1,
+    });
+    return;
+  }
+
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const behavior = immediate || prefersReducedMotion ? "auto" : "smooth";
+
+  if (typeof target === "number") {
+    window.scrollTo({ top: target, left: 0, behavior });
+  } else {
+    target.scrollIntoView({ behavior, block: "start" });
+  }
 }
 
 export function SmoothScrollProvider({ children }: { children: React.ReactNode }) {
@@ -18,21 +43,17 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
 
   // Align to hash anchors on same-page navigation. Next's <Link> uses
   // history.pushState for /#hash routes (no native hashchange event), so we
-  // intercept same-pathname hash links in capture phase and let Lenis own the
-  // jump. This keeps pinned ScrollTriggers intact and in sync with Lenis.
+  // intercept same-pathname hash links in capture phase and let the active
+  // scroll engine own the jump, keeping pinned ScrollTriggers in sync.
   useEffect(() => {
-    const alignToHash = (hash: string) => {
+    const alignToHash = (hash: string, immediate = false) => {
       const id = decodeURIComponent(hash.replace(/^#/, ""));
       const target = id ? document.getElementById(id) : null;
       if (!target) return;
 
       ScrollTrigger.refresh();
       lenisRef.current?.resize();
-      if (lenisRef.current) {
-        lenisRef.current.scrollTo(target, { immediate: true, force: true });
-      } else {
-        target.scrollIntoView({ behavior: "instant", block: "start" });
-      }
+      scrollToTarget(target, immediate);
     };
 
     const onHashClick = (e: MouseEvent) => {
@@ -71,69 +92,53 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
     };
   }, []);
 
-  // Scroll to top on every route change, unless navigating to a hash anchor
-  useEffect(() => {
-    const hash = window.location.hash;
-    if (hash) {
-      const id = decodeURIComponent(hash.replace(/^#/, ""));
-      const target = id ? document.getElementById(id) : null;
-      if (target) {
-        ScrollTrigger.refresh();
-        lenisRef.current?.resize();
-        if (lenisRef.current) {
-          lenisRef.current.scrollTo(target, { immediate: true, force: true });
-        } else {
-          target.scrollIntoView({ behavior: "instant", block: "start" });
-        }
-        return;
-      }
-    }
+  useIsomorphicLayoutEffect(() => {
+    lenisRef.current = null;
+    activeLenis = null;
 
-    if (lenisRef.current) {
-      lenisRef.current.resize();
-      lenisRef.current.scrollTo(0, { immediate: true, force: true });
+    if (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      (document.documentElement.classList.contains("snap-active") &&
+        document.querySelector(".snap-section"))
+    ) {
+      return;
     }
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
-  }, [pathname]);
-
-  useEffect(() => {
-    // Disable Lenis on pages using CSS scroll-snap
-    const hasSnap = document.querySelector(".snap-section");
-    if (hasSnap) return;
 
     const lenis = new Lenis({
-      duration: 1.2,
+      duration: 1.15,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      touchMultiplier: 2,
+      smoothWheel: true,
+      syncTouch: false,
     });
 
     lenisRef.current = lenis;
     activeLenis = lenis;
-
     lenis.on("scroll", ScrollTrigger.update);
 
-    function raf(time: number) {
-      lenis.raf(time);
-      requestAnimationFrame(raf);
-    }
-
-    requestAnimationFrame(raf);
-
-    // Check for prefers-reduced-motion
-    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (mediaQuery.matches) {
-      lenis.destroy();
-      lenisRef.current = null;
-      activeLenis = null;
-    }
+    const update = (time: number) => {
+      lenis.raf(time * 1000);
+    };
+    gsap.ticker.add(update);
+    gsap.ticker.lagSmoothing(0);
 
     return () => {
+      gsap.ticker.remove(update);
+      lenis.off("scroll", ScrollTrigger.update);
       lenis.destroy();
-      lenisRef.current = null;
-      activeLenis = null;
+      if (lenisRef.current === lenis) lenisRef.current = null;
+      if (activeLenis === lenis) activeLenis = null;
     };
+  }, [pathname]);
+
+  // Reset after the route's scroll engine has been created.
+  useEffect(() => {
+    const hash = window.location.hash;
+    const id = hash ? decodeURIComponent(hash.replace(/^#/, "")) : "";
+    const target = id ? document.getElementById(id) : null;
+
+    lenisRef.current?.resize();
+    scrollToTarget(target ?? 0, true);
+    ScrollTrigger.refresh();
   }, [pathname]);
 
   return <>{children}</>;
