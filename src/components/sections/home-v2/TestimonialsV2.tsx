@@ -138,7 +138,7 @@ export function TestimonialsV2() {
   }, []);
 
   return (
-    <div ref={pinRef} className="relative min-h-screen md:h-screen flex items-center overflow-hidden py-16 md:py-0 mt-16 md:mt-24">
+    <div ref={pinRef} className="snap-section relative min-h-screen md:h-screen flex items-center overflow-hidden py-16 md:py-0 mt-16 md:mt-24">
       <div className="absolute inset-0 bg-gradient-dark" />
 
       <div className="relative mx-auto max-w-7xl px-6 w-full">

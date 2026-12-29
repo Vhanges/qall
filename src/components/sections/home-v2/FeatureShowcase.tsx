@@ -2888,7 +2888,7 @@ export function FeatureShowcase() {
   }, [count]);
 
   return (
-    <section className="relative" style={{ backgroundColor: "#0d2240" }}>
+    <section className="snap-section relative" style={{ backgroundColor: "#0d2240" }}>
       {/* Extra wrapper prevents React 19 removeChild error when ScrollTrigger pins */}
       <div>
       <div ref={pinRef} data-feature-showcase className="relative h-screen hidden md:flex items-center overflow-hidden">

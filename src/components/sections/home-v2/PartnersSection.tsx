@@ -145,7 +145,7 @@ export function PartnersSection() {
   }, []);
 
   return (
-    <section id="partners" className="relative overflow-hidden py-16 md:py-24">
+    <section id="partners" className="snap-section relative overflow-hidden py-16 md:py-24">
       {/* Ambient depth */}
       <div className="pointer-events-none absolute right-[-140px] top-[-180px] h-[600px] w-[600px] rounded-full bg-blue-700/25 blur-[120px]" />
       <div className="grid-pattern pointer-events-none absolute inset-0" />
