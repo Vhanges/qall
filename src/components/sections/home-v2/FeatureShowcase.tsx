@@ -2078,8 +2078,8 @@ export function FeatureShowcase() {
       ScrollTrigger.refresh();
     };
 
-    // Re-arm on scroll: from below re-enter at feature 05; from above reset to
-    // feature 01 so FEATURES_V2 plays on every visit.
+    // Re-arm on scroll: scrolling back up across the section start re-enters
+    // at feature 05; approaching from above starts at feature 01.
     const onScrollRearm = () => {
       const y = window.scrollY;
       const previousY = lastScrollY;
@@ -2089,9 +2089,8 @@ export function FeatureShowcase() {
       const rect = el.getBoundingClientRect();
       if (
         goingUp &&
-        previousY > resultsFlowY + window.innerHeight * 0.6 &&
-        rect.top <= 40 &&
-        rect.bottom >= window.innerHeight * 0.6
+        previousY >= resultsFlowY &&
+        y <= resultsFlowY
       ) {
         reenterFromBelow();
         return;
