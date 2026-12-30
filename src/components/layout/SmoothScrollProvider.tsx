@@ -97,7 +97,6 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
     activeLenis = null;
 
     if (
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
       (document.documentElement.classList.contains("snap-active") &&
         document.querySelector(".snap-section"))
     ) {

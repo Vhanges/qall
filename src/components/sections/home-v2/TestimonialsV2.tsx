@@ -129,7 +129,6 @@ export function TestimonialsV2() {
         start: "top top",
         end: "+=110%",
         pin: true,
-        anticipatePin: 1,
         refreshPriority: -2,
       });
     }, el);

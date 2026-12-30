@@ -1983,12 +1983,31 @@ export function FeatureShowcase() {
     let pinTrigger: ScrollTrigger | null = null;
     const totalSteps = count + 1;
 
+    // Transition overlays/ghosts must be positioned relative to the pinned
+    // element, not position:fixed on <body>: when the pin engages/releases
+    // during a scroll burst, fixed clones detach and shudder (most visible in
+    // Firefox/Zen). Track them so interrupted timelines leave no orphans.
+    let transientGhosts: HTMLElement[] = [];
+    const clearGhosts = () => {
+      transientGhosts.forEach((g) => g.remove());
+      transientGhosts = [];
+    };
+    const pinOrigin = () => el.getBoundingClientRect();
+    const createGhost = (cssText: string) => {
+      const ghost = document.createElement("div");
+      ghost.style.cssText = `position:absolute;z-index:9999;pointer-events:none;${cssText}`;
+      el.appendChild(ghost);
+      transientGhosts.push(ghost);
+      return ghost;
+    };
+
     // Assigned inside gsap.context so the pin can be re-created on re-entry
     let transitionTo: (newIdx: number) => void = () => {};
     let mountPinTrigger: () => void = () => {};
 
     const resetToPreEntry = () => {
       setPinned(false);
+      clearGhosts();
       currentFeature = -1;
       isAnimating = false;
       widgetContents.forEach((wc) => wc.classList.remove("animate-active"));
@@ -2019,16 +2038,19 @@ export function FeatureShowcase() {
       scrollToTarget(target, true);
     };
 
-    // Truly unpin the deck once the Real Results screen is shown: kill the
-    // ScrollTrigger (and its 800% pin spacer) so native scrolling carries the
-    // visitor straight to #partners with no wheel hijack or teleport.
+    // Remove the long pin spacer once Real Results is shown, then restore the
+    // viewport to the section's flow position before normal scrolling resumes.
     let resultsUnpinned = false;
+    let resultsFlowY = 0;
+    let lastScrollY = window.scrollY;
     const unpinResults = () => {
       if (resultsUnpinned || !pinTrigger) return;
       resultsUnpinned = true;
-      // While pinned, the section is fixed at viewport top; its natural flow
-      // position equals the pin start (current scrollY).
-      const flowY = Math.round(el.getBoundingClientRect().top + window.scrollY);
+      // The pinned element's rect is fixed at the viewport top, so rect.top +
+      // scrollY can point near Partners if native input advanced through the pin.
+      const flowY = Math.round(pinTrigger.start);
+      resultsFlowY = flowY;
+      lastScrollY = flowY;
       setPinned(false);
       pinTrigger.kill(true);
       pinTrigger = null;
@@ -2058,14 +2080,19 @@ export function FeatureShowcase() {
 
     // Re-arm on scroll: from below re-enter at feature 05; from above reset to
     // feature 01 so FEATURES_V2 plays on every visit.
-    let lastScrollY = window.scrollY;
     const onScrollRearm = () => {
       const y = window.scrollY;
+      const previousY = lastScrollY;
       const goingUp = y < lastScrollY;
       lastScrollY = y;
       if (!resultsUnpinned) return;
       const rect = el.getBoundingClientRect();
-      if (goingUp && rect.top <= 40 && rect.bottom >= window.innerHeight * 0.6) {
+      if (
+        goingUp &&
+        previousY > resultsFlowY + window.innerHeight * 0.6 &&
+        rect.top <= 40 &&
+        rect.bottom >= window.innerHeight * 0.6
+      ) {
         reenterFromBelow();
         return;
       }
@@ -2088,9 +2115,9 @@ export function FeatureShowcase() {
         widgetContents.forEach((wc, j) => {
           if (j === idx) {
             wc.querySelectorAll<HTMLElement>("[class*='animate-']").forEach((el) => {
-              el.style.animation = "none";
-              void el.offsetWidth;
-              el.style.animation = "";
+              // Restart CSS animations via the Web Animations API instead of
+              // forcing a synchronous reflow on every feature step.
+              el.getAnimations().forEach((anim) => anim.cancel());
             });
             wc.classList.add("animate-active");
           } else {
@@ -2112,6 +2139,7 @@ export function FeatureShowcase() {
           activeTl.progress(1).kill();
           activeTl = null;
         }
+        clearGhosts();
 
         isAnimating = true;
         const prevIdx = currentFeature;
@@ -2167,13 +2195,9 @@ export function FeatureShowcase() {
           // Hide radar widget
           tl.to(radarContent, { autoAlpha: 0, duration: 0.3 }, 0.1);
 
-          // Build the 3D funnel overlay — positioned to match the real funnel
-          const overlayId = "funnel-3d-overlay";
-          let oldOverlay = document.getElementById(overlayId);
-          if (oldOverlay) oldOverlay.remove();
-
-          const overlay = document.createElement("div");
-          overlay.id = overlayId;
+          // Build the 3D funnel overlay — positioned relative to the pinned
+          // element so it stays aligned when pin state changes during a burst.
+          const overlay = createGhost("");
 
           // Use the measured funnel proportions
           const topR = funnelScreenRect.width || 120;
@@ -2181,12 +2205,13 @@ export function FeatureShowcase() {
           const funnelDepth = funnelScreenRect.height || 120;
 
           // Position the overlay centered on where the funnel appears
-          const sceneCX = funnelScreenRect.left;
-          const sceneCY = funnelScreenRect.top + funnelDepth / 2;
+          const origin = pinOrigin();
+          const sceneCX = funnelScreenRect.left - origin.left;
+          const sceneCY = funnelScreenRect.top - origin.top + funnelDepth / 2;
           const sceneSize = Math.max(topR * 2.5, funnelDepth * 1.5);
 
-          overlay.style.cssText = `
-            position:fixed; z-index:9998; pointer-events:none;
+          overlay.style.cssText += `
+            z-index:9998;
             left:${sceneCX - sceneSize / 2}px; top:${sceneCY - sceneSize / 2}px;
             width:${sceneSize}px; height:${sceneSize}px;
             perspective:1200px;
@@ -2248,7 +2273,6 @@ export function FeatureShowcase() {
           }
 
           overlay.appendChild(scene);
-          document.body.appendChild(overlay);
 
           // Animate rotation: top-down → side view
           gsap.to(scene, {
@@ -2310,12 +2334,12 @@ export function FeatureShowcase() {
           // Clone the funnel messy icons as ghosts
           const funnelMessyEls = funnelContent ? Array.from(funnelContent.querySelectorAll<SVGGElement>(".ef-messy")) : [];
           const ghosts: HTMLDivElement[] = [];
+          const originB = pinOrigin();
           funnelMessyEls.forEach((messyEl, i) => {
             if (i >= 5) return;
             const rect = messyEl.getBoundingClientRect();
             if (rect.width === 0) return;
-            const ghost = document.createElement("div");
-            ghost.style.cssText = `position:fixed;z-index:9999;pointer-events:none;left:${rect.left}px;top:${rect.top}px;width:${Math.max(rect.width, 28)}px;height:${Math.max(rect.height, 28)}px;`;
+            const ghost = createGhost(`left:${rect.left - originB.left}px;top:${rect.top - originB.top}px;width:${Math.max(rect.width, 28)}px;height:${Math.max(rect.height, 28)}px;`);
             const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
             svg.setAttribute("viewBox", "-18 -18 36 36");
             svg.setAttribute("width", String(Math.max(rect.width, 28)));
@@ -2327,7 +2351,6 @@ export function FeatureShowcase() {
             cloned.setAttribute("transform", "translate(0,0)");
             svg.appendChild(cloned);
             ghost.appendChild(svg);
-            document.body.appendChild(ghost);
             ghosts.push(ghost);
           });
 
@@ -2365,13 +2388,14 @@ export function FeatureShowcase() {
 
             if (orbitSvg && orbitIconEls.length > 0) {
               const svgRect = orbitSvg.getBoundingClientRect();
+              const origin = pinOrigin();
               const scaleX = svgRect.width / 280;
               const scaleY = svgRect.height / 240;
 
               ghosts.forEach((ghost, i) => {
                 const iconData = OB_ICONS[i % OB_ICONS.length];
-                const targetLeft = svgRect.left + iconData.ix * scaleX - 14;
-                const targetTop = svgRect.top + iconData.iy * scaleY - 14;
+                const targetLeft = svgRect.left - origin.left + iconData.ix * scaleX - 14;
+                const targetTop = svgRect.top - origin.top + iconData.iy * scaleY - 14;
 
                 gsap.to(ghost, {
                   left: targetLeft, top: targetTop,
@@ -2437,24 +2461,22 @@ export function FeatureShowcase() {
           let ghost: HTMLDivElement | null = null;
           if (targetRay && siloSvg) {
             const svgRect = siloSvg.getBoundingClientRect();
+            const origin = pinOrigin();
             const scaleX = svgRect.width / SS_VW;
             const scaleY = svgRect.height / SS_VH;
 
             // Left ray goes from (102,128) to (20,128) in SVG coords
             const rayData = ssRayData[5];
-            const screenX1 = svgRect.left + Math.min(rayData.x1, rayData.x2) * scaleX;
-            const screenY = svgRect.top + rayData.y1 * scaleY;
+            const screenX1 = svgRect.left - origin.left + Math.min(rayData.x1, rayData.x2) * scaleX;
+            const screenY = svgRect.top - origin.top + rayData.y1 * scaleY;
             const screenWidth = Math.abs(rayData.x2 - rayData.x1) * scaleX;
 
-            ghost = document.createElement("div");
-            ghost.style.cssText = `
-              position:fixed; z-index:9999; pointer-events:none;
+            ghost = createGhost(`
               left:${screenX1}px; top:${screenY - 2}px;
               width:${screenWidth}px; height:4px;
               background:#F88C00; border-radius:2px;
               box-shadow:0 0 8px rgba(248,140,0,0.6);
-            `;
-            document.body.appendChild(ghost);
+            `);
           }
 
           // 2. Fade out silo content (everything including Q logo)
@@ -2470,8 +2492,9 @@ export function FeatureShowcase() {
           // 4. Animate ghost line from silo ray position to chart bridge line position
           if (ghost && chartSvg) {
             tl.call(() => {
-              // Get the chart SVG screen position to calculate bridge line target
+              // Get the chart SVG position relative to the pinned element
               const cSvgRect = chartSvg!.getBoundingClientRect();
+              const origin = pinOrigin();
               // The chart SVG is inside a container with padding, find the actual chart area
               const chartContainer = chartSvg!.closest(".rounded-lg");
               const chartRect = chartContainer ? chartContainer.getBoundingClientRect() : cSvgRect;
@@ -2480,8 +2503,8 @@ export function FeatureShowcase() {
               const cScaleY = cSvgRect.height / LP_H;
 
               // Bridge line target: vertical bar at x=0, full height of chart
-              const targetLeft = cSvgRect.left;
-              const targetTop = cSvgRect.top;
+              const targetLeft = cSvgRect.left - origin.left;
+              const targetTop = cSvgRect.top - origin.top;
               const targetHeight = cSvgRect.height;
 
               // First morph: horizontal ray → rotate to vertical at chart left edge
@@ -2532,22 +2555,20 @@ export function FeatureShowcase() {
 
           if (lpBar && chartSvg) {
             const svgRect = chartSvg.getBoundingClientRect();
+            const origin = pinOrigin();
             const scaleX = svgRect.width / LP_W;
             const scaleY = svgRect.height / LP_H;
             const barX = parseFloat(lpBar.getAttribute("x") || String(LP_W - 2));
-            const screenLeft = svgRect.left + barX * scaleX;
-            const screenTop = svgRect.top;
+            const screenLeft = svgRect.left - origin.left + barX * scaleX;
+            const screenTop = svgRect.top - origin.top;
             const screenHeight = svgRect.height;
 
-            ghost = document.createElement("div");
-            ghost.style.cssText = `
-              position:fixed; z-index:9999; pointer-events:none;
+            ghost = createGhost(`
               left:${screenLeft}px; top:${screenTop}px;
               width:3px; height:${screenHeight}px;
               background:#F88C00; border-radius:2px;
               box-shadow:0 0 8px rgba(248,140,0,0.6);
-            `;
-            document.body.appendChild(ghost);
+            `);
           }
 
           // 2. Fade out chart (delay removal of animate-active to prevent flash)
@@ -2569,12 +2590,13 @@ export function FeatureShowcase() {
           if (ghost && radarSvg) {
             tl.call(() => {
               const rSvgRect = radarSvg!.getBoundingClientRect();
+              const origin = pinOrigin();
               const rScaleX = rSvgRect.width / 280;
               const rScaleY = rSvgRect.height / 280;
 
               // Target: vertical line on right side of radar circle
-              const targetLeft = rSvgRect.left + (OR_CX + OR_R) * rScaleX;
-              const targetTop = rSvgRect.top + (OR_CY - OR_R) * rScaleY;
+              const targetLeft = rSvgRect.left - origin.left + (OR_CX + OR_R) * rScaleX;
+              const targetTop = rSvgRect.top - origin.top + (OR_CY - OR_R) * rScaleY;
               const targetHeight = OR_R * 2 * rScaleY;
 
               gsap.to(ghost!, {
@@ -2587,8 +2609,8 @@ export function FeatureShowcase() {
 
               // Then morph from vertical to horizontal (sweep arm direction)
               gsap.to(ghost!, {
-                left: rSvgRect.left + OR_CX * rScaleX,
-                top: rSvgRect.top + OR_CY * rScaleY - 1,
+                left: rSvgRect.left - origin.left + OR_CX * rScaleX,
+                top: rSvgRect.top - origin.top + OR_CY * rScaleY - 1,
                 width: OR_R * rScaleX,
                 height: 2,
                 duration: 0.5,
@@ -2755,7 +2777,6 @@ export function FeatureShowcase() {
           start: "top top",
           end: `+=${(totalSteps + 2) * 100}%`,
           pin: true,
-          anticipatePin: 1,
           onEnter() {
             setPinned(true);
             if (currentFeature < 0) {
@@ -2772,6 +2793,7 @@ export function FeatureShowcase() {
             // Coming back from below — restore the Numbers Speak screen
             // with no wheel/touch lock so the next scroll flows onward.
             setPinned(false);
+            clearGhosts();
             currentFeature = count;
             isAnimating = false;
             // Snap to the Numbers Speak final state (no animation)
@@ -2874,6 +2896,7 @@ export function FeatureShowcase() {
       el.removeEventListener("touchstart", onTouchStart);
       el.removeEventListener("touchend", onTouchEnd);
       el.removeAttribute("data-lenis-prevent-wheel");
+      clearGhosts();
       ctx.revert();
     };
   }, [count]);

@@ -317,6 +317,7 @@ export function HeroCRMOrb() {
           card!.setAttribute("style", orig.style);
           // Restore className (float animation class)
           card!.className = orig.className;
+          gsap.set(card!.firstElementChild as HTMLElement, { y: 0 });
           // Force visible + trigger reflow for animation restart
           card!.style.opacity = "1";
           void card!.offsetWidth;
@@ -333,7 +334,6 @@ export function HeroCRMOrb() {
         start: "top top",
         end: "+=100%",
         pin: true,
-        anticipatePin: 1,
         onEnter: () => {
           if (hasAnimated.current) return;
           hasAnimated.current = true;
@@ -378,6 +378,13 @@ export function HeroCRMOrb() {
           // 3. After cards arrive, start continuous orbit
           tl.call(() => {
             const angleOffsets = startAngles.map((d) => (d * Math.PI) / 180);
+            // Snapshot once for the one-time intro transition; reading four
+            // bounding rects every frame during the orbit forces synchronous
+            // layout and makes Firefox stutter under fast scroll bursts.
+            setOrbCardPositions(cards.map((c) => {
+              const r = c!.getBoundingClientRect();
+              return { left: r.left, top: r.top, width: r.width, height: r.height };
+            }));
 
             orbitTween = gsap.to({ val: 0 }, {
               val: 1,
@@ -390,12 +397,10 @@ export function HeroCRMOrb() {
                   const angle = angleOffsets[i] + progress * Math.PI * 2;
                   const cx = orbitCenterX + orbitRadius * Math.cos(angle) - 100;
                   const cy = orbitCenterY + orbitRadius * Math.sin(angle) - 40;
-                  gsap.set(card!, { left: cx, top: cy });
+                  // Compositor-only transforms relative to the settled card
+                  // target (left/top); no layout reads or writes per frame.
+                  gsap.set(card!, { x: cx - cardTargets[i].left, y: cy - cardTargets[i].top });
                 });
-                setOrbCardPositions(cards.map((c) => {
-                  const r = c!.getBoundingClientRect();
-                  return { left: r.left, top: r.top, width: r.width, height: r.height };
-                }));
               },
             });
           }, [], "+=0");
@@ -424,18 +429,16 @@ export function HeroCRMOrb() {
           const p = self.progress;
           const drift = p * vh * 0.6;
           cards.forEach((card) => {
-            gsap.set(card!, { y: drift });
+            // Apply drift to the inner element so it composes with the card's
+            // orbit transform instead of overwriting it.
+            gsap.set(card!.firstElementChild as HTMLElement, { y: drift });
           });
           gsap.set(orbGroup, { opacity: 1 - p });
           gsap.set(textEl, { opacity: 1 - p });
-          setOrbCardPositions(cards.map((c) => {
-            const r = c!.getBoundingClientRect();
-            return { left: r.left, top: r.top, width: r.width, height: r.height };
-          }));
         },
         onLeaveBack() {
           // Scrolling back up into the pin area — restore visibility
-          cards.forEach((card) => gsap.set(card!, { y: 0 }));
+          cards.forEach((card) => gsap.set(card!.firstElementChild as HTMLElement, { y: 0 }));
           gsap.set(orbGroup, { opacity: 1 });
           gsap.set(textEl, { opacity: 1 });
         },
