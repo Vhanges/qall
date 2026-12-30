@@ -3,12 +3,11 @@ export type PartnerCategory = "cloud" | "communication" | "intelligence" | "iden
 export interface Partner {
   id: string;
   name: string;
+  capability: string;
   description: string;
   url: string;
   urlLabel: string;
   category: PartnerCategory;
-  /** Short capability chips derived from the description (rendered by some variants). */
-  chips?: string[];
 }
 
 export const PARTNER_CATEGORIES: {
@@ -28,18 +27,19 @@ export const PARTNERS: Partner[] = [
   {
     id: "oci",
     name: "Oracle Cloud Infrastructure",
+    capability: "Call archiving & transcription",
     description:
-      "AI transcription of call recordings, plus secure storage for audio and documents.",
+      "Automatic AI transcription for calls, with secure archiving of call audio and transcripts.",
     url: "https://www.oracle.com/cloud/",
     urlLabel: "oracle.com/cloud",
     category: "cloud",
-    chips: ["AI transcription", "Object storage", "Call audio archive"],
   },
   {
     id: "aws",
     name: "Amazon Web Services",
+    capability: "Document storage & backups",
     description:
-      "Secure S3 storage for lead documents and encrypted database backups.",
+      "Secure cloud storage for lead documents, backed by encrypted database backups.",
     url: "https://aws.amazon.com/",
     urlLabel: "aws.amazon.com",
     category: "cloud",
@@ -47,8 +47,9 @@ export const PARTNERS: Partner[] = [
   {
     id: "microsoft",
     name: "Microsoft",
+    capability: "Secure sign-in & email",
     description:
-      "Entra ID sign-in and secure outbound email via Microsoft Graph.",
+      "Protected team access and secure outbound email, so your team can work with confidence.",
     url: "https://www.microsoft.com/",
     urlLabel: "microsoft.com",
     category: "identity",
@@ -56,8 +57,9 @@ export const PARTNERS: Partner[] = [
   {
     id: "meta",
     name: "Meta",
+    capability: "In-platform messaging",
     description:
-      "WhatsApp Business messaging with leads and customers, inside the platform.",
+      "Message leads and customers on WhatsApp Business directly inside Qall, without switching apps or losing conversation history.",
     url: "https://business.whatsapp.com/",
     urlLabel: "business.whatsapp.com",
     category: "communication",
@@ -65,8 +67,8 @@ export const PARTNERS: Partner[] = [
   {
     id: "clicksend",
     name: "ClickSend",
-    description:
-      "Business SMS for notifications and OTP verification.",
+    capability: "SMS & verification",
+    description: "Reliable business SMS for client notifications and one-time passcode verification.",
     url: "https://www.clicksend.com/",
     urlLabel: "clicksend.com",
     category: "communication",
@@ -74,8 +76,9 @@ export const PARTNERS: Partner[] = [
   {
     id: "assemblyai",
     name: "AssemblyAI",
+    capability: "Automated call QA",
     description:
-      "Speech-to-text and AI analysis for automated call quality scoring.",
+      "Speech-to-text analysis that powers automated call quality scoring across your team.",
     url: "https://www.assemblyai.com/",
     urlLabel: "assemblyai.com",
     category: "intelligence",
@@ -83,8 +86,8 @@ export const PARTNERS: Partner[] = [
   {
     id: "postcoder",
     name: "Postcoder",
-    description:
-      "UK address lookup and bank account verification.",
+    capability: "UK data verification",
+    description: "Instant UK address lookup and bank account verification to reduce manual entry errors.",
     url: "https://postcoder.com/",
     urlLabel: "postcoder.com",
     category: "identity",
