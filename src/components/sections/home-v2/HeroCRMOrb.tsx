@@ -178,6 +178,7 @@ function MobileOrbSection() {
           }));
         });
       };
+      const orbitStartProgress = 0.7;
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: section,
@@ -185,7 +186,7 @@ function MobileOrbSection() {
           end: () => `+=${window.innerHeight * 0.8}`,
           scrub: 0.65,
           onUpdate(self) {
-            if (self.progress >= 1) startOrbit();
+            if (self.progress >= orbitStartProgress) startOrbit();
             else stopOrbit();
           },
         },
@@ -450,10 +451,11 @@ export function HeroCRMOrb() {
         });
       };
 
+      const orbitStartProgress = 0.9;
       const updateEntrance = (progress: number) => {
         if (progress <= 0) return;
         buildEntranceTimeline();
-        setEntranceProgress?.(progress);
+        setEntranceProgress?.(Math.min(progress / orbitStartProgress, 1));
       };
 
       ScrollTrigger.create({
