@@ -2090,6 +2090,8 @@ export function FeatureShowcase() {
       applyWheelCooldown(1200, true);
       ctx.add(mountPinTrigger);
       ScrollTrigger.refresh();
+      scrollToTarget(resultsFlowY, true);
+      lastScrollY = resultsFlowY;
     };
 
     // Re-arm on scroll: scrolling back up across the section start re-enters

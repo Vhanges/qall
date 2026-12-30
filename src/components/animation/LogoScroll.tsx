@@ -42,16 +42,28 @@ export function LogoScroll() {
   return (
     <div className="w-full py-8 overflow-hidden">
       <div
-        className="flex items-center gap-8 md:gap-12 w-max animate-[logo-scroll_30s_linear_infinite]"
+        className="logo-scroll-track flex items-center gap-8 md:gap-12 w-max"
       >
         <LogoSet />
         <LogoSet />
       </div>
 
       <style jsx>{`
+        .logo-scroll-track {
+          --logo-scroll-duration: 18s;
+          animation: logo-scroll var(--logo-scroll-duration) linear infinite;
+        }
+
         @keyframes logo-scroll {
           0% { transform: translateX(0); }
           100% { transform: translateX(-50%); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .logo-scroll-track {
+            animation-duration: var(--logo-scroll-duration) !important;
+            animation-iteration-count: infinite !important;
+          }
         }
       `}</style>
     </div>
