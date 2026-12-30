@@ -116,6 +116,23 @@ function MobileOrbSection() {
     gsap.set(orb, { y: orbUpY });
     cards.forEach((c) => gsap.set(c, { autoAlpha: 0, scale: 0.5 }));
 
+    const startAngles = [315, 45, 225, 135]; // same as desktop
+    const orbitTweens: gsap.core.Tween[] = [];
+    const stopOrbit = () => {
+      if (!orbitTweens.length) return;
+      orbitTweens.forEach((tween) => tween.kill());
+      orbitTweens.length = 0;
+      cards.forEach((card, i) => {
+        const angle = (startAngles[i] * Math.PI) / 180;
+        gsap.to(card, {
+          x: Math.cos(angle) * MOB_ORBIT_R,
+          y: Math.sin(angle) * MOB_ORBIT_R,
+          duration: 1,
+          ease: "power2.inOut",
+        });
+      });
+    };
+
     const ctx = gsap.context(() => {
       // Orb scrolls down into position as section enters
       gsap.to(orb, {
@@ -125,36 +142,28 @@ function MobileOrbSection() {
           trigger: section,
           start: "top bottom",
           end: "top 20%",
-          scrub: true,
+          scrub: 0.65,
         },
       });
 
-      // Cards appear after orb is in position
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: section,
-          start: "top 30%",
-          once: true,
-        },
-      });
-
-      // Cards fade in at their starting positions around the orb
-      const startAngles = [315, 45, 225, 135]; // same as desktop
       cards.forEach((card, i) => {
         const angle = (startAngles[i] * Math.PI) / 180;
         const x = Math.cos(angle) * MOB_ORBIT_R;
         const y = Math.sin(angle) * MOB_ORBIT_R;
-        gsap.set(card, { x, y });
-        tl.to(card, {
-          autoAlpha: 1, scale: 1, duration: 0.5, ease: "back.out(1.5)",
-        }, 0.4 + i * 0.1);
+        gsap.set(card, { x, y, autoAlpha: 0, scale: 0.5 });
       });
 
-      // After entrance, start continuous orbit
-      tl.call(() => {
+      const startOrbit = () => {
+        if (orbitTweens.length) return;
         cards.forEach((card, i) => {
           const startAngle = startAngles[i];
-          gsap.to({ angle: startAngle }, {
+          const angle = (startAngle * Math.PI) / 180;
+          gsap.killTweensOf(card, "x,y");
+          gsap.set(card, {
+            x: Math.cos(angle) * MOB_ORBIT_R,
+            y: Math.sin(angle) * MOB_ORBIT_R,
+          });
+          orbitTweens.push(gsap.to({ angle: startAngle }, {
             angle: startAngle + 360,
             duration: 20,
             repeat: -1,
@@ -166,12 +175,33 @@ function MobileOrbSection() {
                 y: Math.sin(a) * MOB_ORBIT_R,
               });
             },
-          });
+          }));
         });
+      };
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: section,
+          start: "top 30%",
+          end: () => `+=${window.innerHeight * 0.8}`,
+          scrub: 0.65,
+          onUpdate(self) {
+            if (self.progress >= 1) startOrbit();
+            else stopOrbit();
+          },
+        },
+      });
+
+      cards.forEach((card, i) => {
+        tl.to(card, {
+          autoAlpha: 1, scale: 1, duration: 0.5, ease: "back.out(1.5)",
+        }, 0.4 + i * 0.1);
       });
     }, section);
 
-    return () => ctx.revert();
+    return () => {
+      stopOrbit();
+      ctx.revert();
+    };
   }, []);
 
   return (
@@ -245,7 +275,6 @@ export function HeroCRMOrb() {
   const card3Ref = useRef<HTMLDivElement>(null);
   const card4Ref = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
-  const hasAnimated = useRef(false);
 
   const ORB_SIZE = 1350;
   // Visual size of the orb image on screen (roughly)
@@ -291,11 +320,16 @@ export function HeroCRMOrb() {
       const orbitCenterX = vw / 2 + targetX;
       const orbitCenterY = vh / 2;
       let orbitTween: gsap.core.Tween | null = null;
+      const entranceProgress = { value: 0 };
+      let setEntranceProgress: ((value: number) => void) | null = null;
 
       /** Reset everything to initial state — orb centered, cards floating */
       const resetToInitial = () => {
         // Kill all running animations
         if (orbitTween) { orbitTween.kill(); orbitTween = null; }
+        gsap.killTweensOf(entranceProgress);
+        entranceProgress.value = 0;
+        setEntranceProgress = null;
         if (entranceTl) { entranceTl.kill(); entranceTl = null; }
 
         // Kill any tweens on orb and text
@@ -323,100 +357,121 @@ export function HeroCRMOrb() {
           void card!.offsetWidth;
         });
 
-        hasAnimated.current = false;
       };
 
       let entranceTl: gsap.core.Timeline | null = null;
 
-      // Pin the section when orb is centered on screen
+      const cardTargets = startAngles.map((deg) => {
+        const rad = (deg * Math.PI) / 180;
+        return {
+          left: orbitCenterX + orbitRadius * Math.cos(rad) - 100,
+          top: orbitCenterY + orbitRadius * Math.sin(rad) - 40,
+        };
+      });
+
+      const buildEntranceTimeline = () => {
+        if (entranceTl) return;
+
+        cards.forEach((card) => {
+          gsap.killTweensOf(card);
+          card!.style.animation = "none";
+          gsap.set(card, { opacity: 1, y: 0, scale: 1 });
+          const rect = card!.getBoundingClientRect();
+          card!.style.right = "auto";
+          card!.style.left = `${rect.left}px`;
+          card!.style.top = `${rect.top}px`;
+        });
+
+        entranceTl = gsap.timeline({ paused: true });
+        entranceTl.to(orbGroup, {
+          x: targetX,
+          scale: 0.75,
+          duration: 1.2,
+          ease: "power3.inOut",
+        }, 0);
+
+        cards.forEach((card, i) => {
+          entranceTl!.to(card!, {
+            left: cardTargets[i].left,
+            top: cardTargets[i].top,
+            x: 0,
+            y: 0,
+            duration: 1.0,
+            ease: "power2.inOut",
+          }, 0.3 + i * 0.08);
+        });
+
+        entranceTl.to(textEl, {
+          autoAlpha: 1,
+          x: 0,
+          duration: 0.8,
+          ease: "power2.out",
+        }, 0.8);
+
+        setEntranceProgress = gsap.quickTo(entranceProgress, "value", {
+          duration: 0.65,
+          ease: "power2.out",
+          onUpdate() {
+            const progress = entranceProgress.value;
+            if (progress < 1 && orbitTween) {
+              orbitTween.kill();
+              orbitTween = null;
+            }
+
+            entranceTl?.progress(progress);
+            if (progress >= 1) startOrbit();
+          },
+        });
+      };
+
+      const startOrbit = () => {
+        if (orbitTween) return;
+
+        setOrbCardPositions(cards.map((card) => {
+          const rect = card!.getBoundingClientRect();
+          return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+        }));
+
+        const angleOffsets = startAngles.map((angle) => (angle * Math.PI) / 180);
+        orbitTween = gsap.to({ val: 0 }, {
+          val: 1,
+          duration: orbitDuration,
+          repeat: -1,
+          ease: "none",
+          onUpdate: function () {
+            const progress = this.progress();
+            cards.forEach((card, i) => {
+              const angle = angleOffsets[i] + progress * Math.PI * 2;
+              const cx = orbitCenterX + orbitRadius * Math.cos(angle) - 100;
+              const cy = orbitCenterY + orbitRadius * Math.sin(angle) - 40;
+              gsap.set(card!, { x: cx - cardTargets[i].left, y: cy - cardTargets[i].top });
+            });
+          },
+        });
+      };
+
+      const updateEntrance = (progress: number) => {
+        if (progress <= 0) return;
+        buildEntranceTimeline();
+        setEntranceProgress?.(progress);
+      };
+
       ScrollTrigger.create({
         trigger: section,
         start: "top top",
         end: "+=100%",
         pin: true,
-        onEnter: () => {
-          if (hasAnimated.current) return;
-          hasAnimated.current = true;
-
-          const cardTargets = startAngles.map((deg) => {
-            const rad = (deg * Math.PI) / 180;
-            return {
-              left: orbitCenterX + orbitRadius * Math.cos(rad) - 100,
-              top: orbitCenterY + orbitRadius * Math.sin(rad) - 40,
-            };
-          });
-
-          entranceTl = gsap.timeline();
-          const tl = entranceTl;
-
-          // 1. Move orb to the right + scale down
-          tl.to(orbGroup, {
-            x: targetX,
-            scale: 0.75,
-            duration: 1.2,
-            ease: "power3.inOut",
-          }, 0);
-
-          // 2. Animate each card smoothly from its current position to its orbit start
-          cards.forEach((card, i) => {
-            card!.style.animation = "none";
-            const rect = card!.getBoundingClientRect();
-            card!.style.right = "auto";
-            card!.style.left = `${rect.left}px`;
-            card!.style.top = `${rect.top}px`;
-
-            tl.to(card!, {
-              left: cardTargets[i].left,
-              top: cardTargets[i].top,
-              x: 0,
-              y: 0,
-              duration: 1.0,
-              ease: "power2.inOut",
-            }, 0.3 + i * 0.08);
-          });
-
-          // 3. After cards arrive, start continuous orbit
-          tl.call(() => {
-            const angleOffsets = startAngles.map((d) => (d * Math.PI) / 180);
-            // Snapshot once for the one-time intro transition; reading four
-            // bounding rects every frame during the orbit forces synchronous
-            // layout and makes Firefox stutter under fast scroll bursts.
-            setOrbCardPositions(cards.map((c) => {
-              const r = c!.getBoundingClientRect();
-              return { left: r.left, top: r.top, width: r.width, height: r.height };
-            }));
-
-            orbitTween = gsap.to({ val: 0 }, {
-              val: 1,
-              duration: orbitDuration,
-              repeat: -1,
-              ease: "none",
-              onUpdate: function () {
-                const progress = this.progress();
-                cards.forEach((card, i) => {
-                  const angle = angleOffsets[i] + progress * Math.PI * 2;
-                  const cx = orbitCenterX + orbitRadius * Math.cos(angle) - 100;
-                  const cy = orbitCenterY + orbitRadius * Math.sin(angle) - 40;
-                  // Compositor-only transforms relative to the settled card
-                  // target (left/top); no layout reads or writes per frame.
-                  gsap.set(card!, { x: cx - cardTargets[i].left, y: cy - cardTargets[i].top });
-                });
-              },
-            });
-          }, [], "+=0");
-
-          // 4. Fade in the text on the left
-          tl.to(textEl, {
-            autoAlpha: 1,
-            x: 0,
-            duration: 0.8,
-            ease: "power2.out",
-          }, 0.8);
+        onEnter(self) {
+          buildEntranceTimeline();
+          updateEntrance(self.progress);
         },
-        onLeaveBack: () => {
-          // Scrolling back up past the pin — reset to initial state
-          resetToInitial();
+        onEnterBack(self) {
+          updateEntrance(self.progress);
         },
+        onUpdate(self) {
+          updateEntrance(self.progress);
+        },
+        onLeaveBack: resetToInitial,
       });
 
       // After the pin releases, scrub-animate the cards downward as user scrolls
