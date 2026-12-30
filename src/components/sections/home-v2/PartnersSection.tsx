@@ -88,56 +88,39 @@ export function PartnersSection() {
     ...PARTNERS.filter((p) => p.id === "postcoder"),
   ];
 
-  // Authored moment: each tile flies in from outside the grid and lands on its
-  // dedicated slot. Skipped entirely for visitors who prefer reduced motion.
+  // Reveal the partner tiles when the grid reaches its ScrollTrigger start.
   useEffect(() => {
     if (!gridRef.current) return;
 
     const ctx = gsap.context(() => {
-      const mm = gsap.matchMedia();
-
-      mm.add("(prefers-reduced-motion: no-preference)", () => {
-        const tiles = gsap.utils.toArray<HTMLElement>("[data-partner-tile]");
-        const entrance = gsap.fromTo(
-          tiles,
-          {
-            x: (i) => (i % 2 === 0 ? -320 : 320),
-            y: 120,
-            rotation: (i) => (i % 2 === 0 ? -4 : 4),
-            opacity: 0,
-          },
-          {
-            x: 0,
-            y: 0,
-            rotation: 0,
-            opacity: 1,
-            duration: 1,
-            ease: "power3.out",
-            stagger: 0.08,
-            paused: true,
-          }
-        );
-
-        // Deep-linking to #partners jumps past the trigger start, so defer the
-        // entrance until hydration and the hash scroll settle to keep it visible.
-        const isHashArrival = window.location.hash === "#partners";
-        let hashTimer: ReturnType<typeof setTimeout> | undefined;
-
-        if (isHashArrival) {
-          hashTimer = setTimeout(() => entrance.restart(), 150);
+      const tiles = gsap.utils.toArray<HTMLElement>("[data-partner-tile]");
+      const entrance = gsap.fromTo(
+        tiles,
+        {
+          x: (i) => (i % 2 === 0 ? -320 : 320),
+          y: 120,
+          rotation: (i) => (i % 2 === 0 ? -4 : 4),
+          opacity: 0,
+        },
+        {
+          x: 0,
+          y: 0,
+          rotation: 0,
+          opacity: 1,
+          duration: 1,
+          ease: "power3.out",
+          stagger: 0.08,
+          paused: true,
         }
+      );
 
-        ScrollTrigger.create({
-          trigger: gridRef.current,
-          start: "top 80%",
-          once: true,
-          onEnter: () => {
-            if (!isHashArrival) entrance.play();
-          },
-        });
-        return () => {
-          if (hashTimer) clearTimeout(hashTimer);
-        };
+      ScrollTrigger.create({
+        id: "partners-bento-entrance",
+        trigger: gridRef.current,
+        start: "top 80%",
+        markers: process.env.NODE_ENV !== "production",
+        once: true,
+        onEnter: () => entrance.play(),
       });
     }, gridRef);
 
