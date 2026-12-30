@@ -186,7 +186,7 @@ export function PartnersSection() {
             ref={headingRef}
             className="font-heading text-3xl font-bold leading-[1.1] tracking-tight text-dark-50 sm:text-4xl"
           >
-            Enterprise-grade infrastructure, built into every workflow
+            <span className="text-orange-500">Enterprise-grade infrastructure</span>, built into every workflow
           </h2>
 
           <p
