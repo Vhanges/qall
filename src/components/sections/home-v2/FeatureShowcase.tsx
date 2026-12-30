@@ -1979,9 +1979,22 @@ export function FeatureShowcase() {
     let currentFeature = -1;
     let isAnimating = false;
     let isPinned = false;
+    let wheelCooldown = false;
+    let reentryWheelCooldown = false;
+    let wheelCooldownTimer: ReturnType<typeof setTimeout> | null = null;
     let activeTl: gsap.core.Timeline | null = null;
     let pinTrigger: ScrollTrigger | null = null;
     const totalSteps = count + 1;
+    const applyWheelCooldown = (duration: number, reentry = false) => {
+      wheelCooldown = true;
+      reentryWheelCooldown ||= reentry;
+      if (wheelCooldownTimer) clearTimeout(wheelCooldownTimer);
+      wheelCooldownTimer = setTimeout(() => {
+        wheelCooldown = false;
+        reentryWheelCooldown = false;
+        wheelCooldownTimer = null;
+      }, duration);
+    };
 
     // Transition overlays/ghosts must be positioned relative to the pinned
     // element, not position:fixed on <body>: when the pin engages/releases
@@ -2074,6 +2087,7 @@ export function FeatureShowcase() {
       gsap.set(dots[lastIdx], { opacity: 1, scale: 1.5, autoAlpha: 1 });
       widgetContents.forEach((wc, j) => wc.classList.toggle("animate-active", j === lastIdx));
       setPinned(true);
+      applyWheelCooldown(1200, true);
       ctx.add(mountPinTrigger);
       ScrollTrigger.refresh();
     };
@@ -2814,8 +2828,6 @@ export function FeatureShowcase() {
     }, el);
 
     // Wheel listener — one step per scroll gesture (outside gsap.context so cleanup works)
-    let wheelCooldown = false;
-
     const onWheel = (e: WheelEvent) => {
       if (resultsUnpinned) return;
       // Prevent native scroll for ANY wheel event while pinned — small deltas
@@ -2831,6 +2843,11 @@ export function FeatureShowcase() {
       // On results screen, scrolling down: let native/Lenis scrolling take
       // over once unpinned; no pin jump or wheel hijack.
       if (currentFeature >= count && direction > 0) {
+        return;
+      }
+
+      if (reentryWheelCooldown) {
+        applyWheelCooldown(1200);
         return;
       }
 
@@ -2852,8 +2869,7 @@ export function FeatureShowcase() {
         setPinned(true);
       }
 
-      wheelCooldown = true;
-      setTimeout(() => { wheelCooldown = false; }, 400);
+      applyWheelCooldown(400);
 
       transitionTo(next);
     };
@@ -2863,7 +2879,12 @@ export function FeatureShowcase() {
       touchStartY = e.touches[0].clientY;
     };
     const onTouchEnd = (e: TouchEvent) => {
-      if (resultsUnpinned || isAnimating || (!isPinned && currentFeature < count)) return;
+      if (
+        resultsUnpinned ||
+        isAnimating ||
+        wheelCooldown ||
+        (!isPinned && currentFeature < count)
+      ) return;
       const deltaY = touchStartY - e.changedTouches[0].clientY;
       if (Math.abs(deltaY) < 30) return;
 
@@ -2895,6 +2916,7 @@ export function FeatureShowcase() {
       el.removeEventListener("touchstart", onTouchStart);
       el.removeEventListener("touchend", onTouchEnd);
       el.removeAttribute("data-lenis-prevent-wheel");
+      if (wheelCooldownTimer) clearTimeout(wheelCooldownTimer);
       clearGhosts();
       ctx.revert();
     };
